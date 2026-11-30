@@ -1,4 +1,5 @@
 package model.dao;
+
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -8,10 +9,9 @@ import model.Doacao;
 
 public class DoacaoDAO {
 
-    //Antes percorria a lista em Java para calcular estoque e relatório;
-    //  agora usa SUM(CASE WHEN...) e GROUP BY MONTH() pra nao ter qusar maps nem loops .
-
-
+    // Antes percorria a lista em Java para calcular estoque e relatório;
+    // agora usa SUM(CASE WHEN...) e GROUP BY MONTH() pra nao ter qusar maps nem
+    // loops .
 
     public void salvar(Doacao d) {
         String sql = "INSERT INTO doacoes (tipo, categoria, quantidade, data_evento) VALUES (?, ?, ?, ?)";
@@ -72,13 +72,88 @@ public class DoacaoDAO {
         return 0;
     }
 
-    public List<Object[]> relatorioMensal(int mes, int ano) {
-        String sql = "SELECT DAY(data_evento), categoria, SUM(quantidade) AS total " +
+    public List<Doacao> listarPorPeriodo(LocalDate inicio, LocalDate fim) {
+        String sql = "SELECT id, tipo, categoria, quantidade, data_evento " +
                 "FROM doacoes " +
-                "WHERE MONTH(data_evento) = ? AND YEAR(data_evento) = ? " +
-                "GROUP BY DAY(data_evento), categoria";
+                "WHERE data_evento BETWEEN ? AND ? " +
+                "ORDER BY data_evento";
 
-                
+        List<Doacao> lista = new ArrayList<>();
+
+        try (Connection conn = ConexaoBanco.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setDate(1, Date.valueOf(inicio));
+            ps.setDate(2, Date.valueOf(fim));
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(montarDoacao(rs));
+                }
+            }
+
+        } catch (SQLException e) {
+            System.out.println("Erro ao listar doações por período: " + e.getMessage());
+        }
+        return lista;
+    }
+
+    public List<Doacao> listarPorTipo(String tipo) {
+        String sql = "SELECT id, tipo, categoria, quantidade, data_evento " +
+                "FROM doacoes " +
+                "WHERE tipo = ? " +
+                "ORDER BY data_evento";
+
+        List<Doacao> lista = new ArrayList<>();
+
+        try (Connection conn = ConexaoBanco.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, tipo.toUpperCase());
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(montarDoacao(rs));
+                }
+            }
+
+        } catch (SQLException e) {
+            System.out.println("Erro ao listar doações por tipo: " + e.getMessage());
+        }
+        return lista;
+    }
+
+    public boolean deletar(int id) {
+        String sql = "DELETE FROM doacoes WHERE id = ?";
+
+        try (Connection conn = ConexaoBanco.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, id);
+            int linhas = ps.executeUpdate();
+
+            if (linhas > 0) {
+                System.out.println("✓ Doação removida (id=" + id + ")");
+                return true;
+            } else {
+                System.out.println("Nenhuma doação encontrada com id=" + id);
+                return false;
+            }
+
+        } catch (SQLException e) {
+            System.out.println("Erro ao deletar doação: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public List<Object[]> relatorioEntradasPorDiaECategoria(int mes, int ano) {
+        String sql = "SELECT DAY(data_evento) AS dia, categoria, SUM(quantidade) AS total " +
+                "FROM doacoes " +
+                "WHERE tipo = 'ENTRADA' " +
+                "  AND MONTH(data_evento) = ? AND YEAR(data_evento) = ? " +
+                "GROUP BY DAY(data_evento), categoria " +
+                "ORDER BY dia, categoria";
+
         List<Object[]> resultado = new ArrayList<>();
 
         try (Connection conn = ConexaoBanco.getConnection();
@@ -90,15 +165,49 @@ public class DoacaoDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     resultado.add(new Object[] {
-                            rs.getString("tipo"),
-                            rs.getString("categoria"),
-                            rs.getInt("total")
+                            rs.getInt("dia"), // 1º: dia
+                            rs.getString("categoria"), // 2º: categoria
+                            rs.getInt("total") // 3º: quantidade
                     });
                 }
             }
 
         } catch (SQLException e) {
-            System.out.println("Erro no relatório: " + e.getMessage());
+            System.out.println("Erro no relatório de entradas: " + e.getMessage());
+        }
+        return resultado;
+    }
+
+    public List<Object[]> relatorioSaidasPorDia(int mes, int ano) {
+        String sql = "SELECT data_evento, " +
+                "       SUM(quantidade) AS total_itens, " +
+                "       COUNT(*)        AS atendimentos " +
+                "FROM doacoes " +
+                "WHERE tipo = 'SAIDA' " +
+                "  AND MONTH(data_evento) = ? AND YEAR(data_evento) = ? " +
+                "GROUP BY data_evento " +
+                "ORDER BY data_evento";
+
+        List<Object[]> resultado = new ArrayList<>();
+
+        try (Connection conn = ConexaoBanco.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, mes);
+            ps.setInt(2, ano);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    resultado.add(new Object[] {
+                            rs.getDate("data_evento").toLocalDate(), // 1º: data
+                            rs.getInt("total_itens"), // 2º: quantidade
+                            rs.getInt("atendimentos") // 3º: atendimentos
+                    });
+                }
+            }
+
+        } catch (SQLException e) {
+            System.out.println("Erro no relatório de saídas: " + e.getMessage());
         }
         return resultado;
     }

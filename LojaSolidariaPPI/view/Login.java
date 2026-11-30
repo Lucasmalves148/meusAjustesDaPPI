@@ -3,7 +3,7 @@ import java.util.Scanner;
 
 public class Login {
 
-    protected static boolean login() {
+    public static boolean login() {
         try (Scanner scanner = new Scanner(System.in)) {
             System.out.println("*********** LOGIN ***********");
 

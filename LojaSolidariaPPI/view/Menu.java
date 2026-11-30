@@ -1,9 +1,13 @@
 package view;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Scanner;
 
-import FiltraEstatisticas;
 import controller.CadastroDoacao;
 import controller.CadastroEmprestimo;
+import controller.FiltraEstatisticas;
 
 public class Menu {
     private CadastroDoacao estoqueDoacoes;
@@ -18,7 +22,7 @@ public class Menu {
         scanner = new Scanner(System.in);
     }
 
-    //MENU INICIAL
+    // MENU INICIAL
     public void exibirMenu() {
         int opcao;
 
@@ -66,13 +70,15 @@ public class Menu {
         int opcao;
 
         do {
-        
             System.out.println("\n=== ESTOQUE DE DOAÇÕES ===");
             System.out.println("1. Exibir quantidade total em estoque");
             System.out.println("2. Adicionar quantidade (Entrada)");
             System.out.println("3. Remover quantidade (Saída)");
             System.out.println("4. Listar categorias");
             System.out.println("5. Gerar relatório mensal");
+            System.out.println("6. Listar doações por período");
+            System.out.println("7. Listar doações por tipo");
+            System.out.println("8. Deletar doação por ID");
             System.out.println("0. Voltar");
             System.out.print("Escolha uma opção: ");
 
@@ -95,12 +101,20 @@ public class Menu {
                 case 5:
                     menuRelatorio();
                     break;
+                case 6:
+                    menuListarPorPeriodo();
+                    break;
+                case 7:
+                    menuListarPorTipo();
+                    break;
+                case 8:
+                    menuDeletarDoacao();
+                    break;
                 case 0:
                     break;
                 default:
                     System.out.println("Opção inválida!");
             }
-
             if (opcao != 0) {
                 System.out.println("\nPressione Enter para continuar...");
                 scanner.nextLine();
@@ -122,7 +136,8 @@ public class Menu {
             System.out.println("4. Exibir empréstimos ativos");
             System.out.println("5. Pesquisar cadastros");
             System.out.println("6. Devolução de empréstimo");
-            System.out.println("7. Exibir estoque de empréstimos");;
+            System.out.println("7. Exibir estoque de empréstimos");
+            ;
             System.out.println("0. Voltar");
             System.out.print("Escolha uma opção: ");
 
@@ -163,6 +178,80 @@ public class Menu {
             }
 
         } while (opcao != 0);
+    }
+
+    private void menuListarPorPeriodo() {
+        System.out.println("\n=== LISTAR DOAÇÕES POR PERÍODO ===");
+
+        System.out.print("Data início (dd/MM/yyyy): ");
+        LocalDate inicio = lerData();
+
+        System.out.print("Data fim (dd/MM/yyyy): ");
+        LocalDate fim = lerData();
+
+        if (fim.isBefore(inicio)) {
+            System.out.println("Data fim não pode ser anterior à data início.");
+            return;
+        }
+
+        estoqueDoacoes.listarDoacoesPorPeriodo(inicio, fim);
+    }
+
+    private void menuListarPorTipo() {
+        System.out.println("\n=== LISTAR DOAÇÕES POR TIPO ===");
+        System.out.println("1. ENTRADA");
+        System.out.println("2. SAIDA");
+        System.out.print("Escolha: ");
+
+        int escolha = scanner.nextInt();
+        scanner.nextLine();
+
+        String tipo;
+        switch (escolha) {
+            case 1:
+                tipo = "ENTRADA";
+                break;
+            case 2:
+                tipo = "SAIDA";
+                break;
+            default:
+                System.out.println("Opção inválida!");
+                return;
+        }
+
+        estoqueDoacoes.listarDoacoesPorTipo(tipo);
+    }
+
+    private void menuDeletarDoacao() {
+        System.out.println("\n=== DELETAR DOAÇÃO ===");
+        System.out.print("ID da doação: ");
+        int id = scanner.nextInt();
+        scanner.nextLine();
+
+        System.out.print("Confirmar exclusão do ID " + id + "? (s/n): ");
+        String confirmacao = scanner.nextLine().trim().toLowerCase();
+
+        if (!confirmacao.equals("s")) {
+            System.out.println("Operação cancelada.");
+            return;
+        }
+
+        if (estoqueDoacoes.deletarDoacao(id)) {
+            System.out.println("✓ Doação removida com sucesso.");
+        } else {
+            System.out.println("✗ Não foi possível remover (ID inexistente ou erro).");
+        }
+    }
+
+    private LocalDate lerData() {
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        while (true) {
+            try {
+                return LocalDate.parse(scanner.nextLine().trim(), fmt);
+            } catch (DateTimeParseException e) {
+                System.out.print("Data inválida. Use dd/MM/yyyy: ");
+            }
+        }
     }
 
     // SUBMENU ESTATÍSTICAS //
@@ -215,29 +304,32 @@ public class Menu {
 
     private void menuDoacoesMensaisNoAno() {
         int ano = pedirAno();
-        if (ano == -1) return;
+        if (ano == -1)
+            return;
         filtraEstatisticas.doacoesMensaisNoAno(ano);
     }
- 
+
     private void menuDoacoesRecebidasDecrescente() {
         int ano = pedirAno();
-        if (ano == -1) return;
+        if (ano == -1)
+            return;
         filtraEstatisticas.doacoesRecebidasDecrescente(ano);
     }
- 
+
     private void menuDoacoesRepassadasDecrescente() {
         int ano = pedirAno();
-        if (ano == -1) return;
+        if (ano == -1)
+            return;
         filtraEstatisticas.doacoesRepassadasDecrescente(ano);
     }
- 
+
     private void menuAtendimentosMensais() {
         int ano = pedirAno();
-        if (ano == -1) return;
+        if (ano == -1)
+            return;
         filtraEstatisticas.atendimentosMensaisNoAno(ano);
     }
- 
-   
+
     private int pedirAno() {
         System.out.print("Digite o ano: ");
         int ano = scanner.nextInt();
@@ -248,8 +340,7 @@ public class Menu {
         }
         return ano;
     }
-    //────────────────────────────────────────────────────────────────────────
- 
+    // ────────────────────────────────────────────────────────────────────────
 
     private String escolherCategoriaEmprestimo() {
         System.out.println("Escolha o categoria: ");
@@ -266,7 +357,7 @@ public class Menu {
             return "Feminino";
         } else if (escolha == 3) {
             return "Não especificado";
-        }else {
+        } else {
             System.out.println("Categoria inválido!");
             return "";
         }
@@ -368,7 +459,8 @@ public class Menu {
     }
 
     // REMOVE QUANTIDADE DE ESTOQUE DOAÇÕES
-    // Devido ao alto fluxo de clientes, a saída registra apenas a quantidade total retirada do estoque e não por categoria.
+    // Devido ao alto fluxo de clientes, a saída registra apenas a quantidade total
+    // retirada do estoque e não por categoria.
     private void menuRemover() {
         System.out.println("\n=== REMOVER QUANTIDADE (REGISTRAR SAÍDA ESTOQUE) ===");
 

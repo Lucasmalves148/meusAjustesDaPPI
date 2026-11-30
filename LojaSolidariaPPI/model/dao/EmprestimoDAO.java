@@ -1,19 +1,17 @@
 package model.dao;
+
 import java.sql.*;
 import java.sql.Date;
-import java.time.LocalDate;
 import java.util.*;
 
-import ConexaoBanco;
 import model.Beneficiario;
 import model.Emprestimo;
 
 public class EmprestimoDAO {
 
     // Antes salvava o CPF solto no CSV e o converterLinha descartava linhas órfãs
-    //  agora usa JOIN com beneficiarios, UPDATE para devolução e DATEDIFF(CURDATE(), ...) pra empréstimos atrasados.
-
-
+    // agora usa JOIN com beneficiarios, UPDATE para devolução e DATEDIFF(CURDATE(),
+    // ...) pra empréstimos atrasados.
 
     // ------ ESTOQUE DE EMPRÉSTIMOS ------
 
@@ -22,8 +20,8 @@ public class EmprestimoDAO {
         Map<String, Integer> mapa = new HashMap<>();
 
         try (Connection conn = ConexaoBanco.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
+                PreparedStatement ps = conn.prepareStatement(sql);
+                ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
                 mapa.put(rs.getString("categoria"), rs.getInt("quantidade"));
@@ -39,7 +37,7 @@ public class EmprestimoDAO {
         String sql = "UPDATE estoque_emprestimos SET quantidade = ? WHERE categoria = ?";
 
         try (Connection conn = ConexaoBanco.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+                PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setInt(1, quantidade);
             ps.setString(2, categoria);
@@ -54,11 +52,11 @@ public class EmprestimoDAO {
 
     public void registrarNovoEmprestimo(Emprestimo e) {
         String sql = "INSERT INTO emprestimos " +
-                     "(beneficiario_id, categoria, quantidade, emprestado, data_evento) " +
-                     "VALUES (?, ?, ?, ?, ?)";
+                "(beneficiario_id, categoria, quantidade, emprestado, data_evento) " +
+                "VALUES (?, ?, ?, ?, ?)";
 
         try (Connection conn = ConexaoBanco.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             ps.setInt(1, e.getBeneficiario().getId());
             ps.setString(2, e.getCategoria());
@@ -68,7 +66,8 @@ public class EmprestimoDAO {
             ps.executeUpdate();
 
             try (ResultSet rs = ps.getGeneratedKeys()) {
-                if (rs.next()) e.setId(rs.getInt(1));
+                if (rs.next())
+                    e.setId(rs.getInt(1));
             }
 
         } catch (SQLException ex) {
@@ -78,15 +77,15 @@ public class EmprestimoDAO {
 
     public List<Emprestimo> listarEmprestimos() {
         String sql = "SELECT e.*, b.nome, b.cpf, b.telefone " +
-                     "FROM emprestimos e " +
-                     "JOIN beneficiarios b ON b.id = e.beneficiario_id " +
-                     "ORDER BY e.data_evento";
+                "FROM emprestimos e " +
+                "JOIN beneficiarios b ON b.id = e.beneficiario_id " +
+                "ORDER BY e.data_evento";
 
         List<Emprestimo> lista = new ArrayList<>();
 
         try (Connection conn = ConexaoBanco.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
+                PreparedStatement ps = conn.prepareStatement(sql);
+                ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
                 lista.add(montarEmprestimo(rs));
@@ -100,15 +99,16 @@ public class EmprestimoDAO {
 
     public boolean possuiEmprestimoAtivo(String cpf) {
         String sql = "SELECT COUNT(*) FROM emprestimos e " +
-                     "JOIN beneficiarios b ON b.id = e.beneficiario_id " +
-                     "WHERE b.cpf = ? AND e.emprestado = TRUE";
+                "JOIN beneficiarios b ON b.id = e.beneficiario_id " +
+                "WHERE b.cpf = ? AND e.emprestado = TRUE";
 
         try (Connection conn = ConexaoBanco.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+                PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setString(1, cpf);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return rs.getInt(1) > 0;
+                if (rs.next())
+                    return rs.getInt(1) > 0;
             }
 
         } catch (SQLException e) {
@@ -119,12 +119,12 @@ public class EmprestimoDAO {
 
     public void registrarDevolucao(String cpf) {
         String sql = "UPDATE emprestimos e " +
-                     "JOIN beneficiarios b ON b.id = e.beneficiario_id " +
-                     "SET e.emprestado = FALSE " +
-                     "WHERE b.cpf = ? AND e.emprestado = TRUE";
+                "JOIN beneficiarios b ON b.id = e.beneficiario_id " +
+                "SET e.emprestado = FALSE " +
+                "WHERE b.cpf = ? AND e.emprestado = TRUE";
 
         try (Connection conn = ConexaoBanco.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+                PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setString(1, cpf);
             int linhas = ps.executeUpdate();
@@ -143,44 +143,49 @@ public class EmprestimoDAO {
     // Empréstimos ativos há mais de 10 dias
     public List<Emprestimo> emprestimosAcimaDe10Dias() {
         String sql = "SELECT e.*, b.nome, b.cpf, b.telefone " +
-                     "FROM emprestimos e " +
-                     "JOIN beneficiarios b ON b.id = e.beneficiario_id " +
-                     "WHERE e.emprestado = TRUE " +
-                     "AND DATEDIFF(CURDATE(), e.data_evento) > 10";
+                "FROM emprestimos e " +
+                "JOIN beneficiarios b ON b.id = e.beneficiario_id " +
+                "WHERE e.emprestado = TRUE " +
+                "AND DATEDIFF(CURDATE(), e.data_evento) > 10";
 
         List<Emprestimo> lista = new ArrayList<>();
 
         try (Connection conn = ConexaoBanco.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
+                PreparedStatement ps = conn.prepareStatement(sql);
+                ResultSet rs = ps.executeQuery()) {
 
-            while (rs.next()) lista.add(montarEmprestimo(rs));
+            while (rs.next())
+                lista.add(montarEmprestimo(rs));
 
         } catch (SQLException e) {
             System.out.println("Erro ao buscar empréstimos antigos: " + e.getMessage());
         }
         return lista;
     }
-    
-    public List<Emprestimo> devolucoesProximas(){
 
-        String sql = "SELECT COUNT(*)" +
-                     "FROM emprestimos e" +
-                     "WHERE DATEDIFF(CURDATE(), e.data_evento) <= 3";
+    public List<Emprestimo> devolucoesProximas() {
 
-            List<Emprestimo> lista = new ArrayList<>();
+        String sql = "SELECT e.*, b.nome, b.cpf, b.telefone " +
+                "FROM emprestimos e " +
+                "JOIN beneficiarios b ON b.id = e.beneficiario_id " +
+                "WHERE e.emprestado = TRUE " +
+                "AND DATEDIFF(CURDATE(), e.data_evento) >= 7 " +
+                "AND DATEDIFF(CURDATE(), e.data_evento) < 10 " +
+                "ORDER BY e.data_evento";
+        List<Emprestimo> lista = new ArrayList<>();
 
         try (Connection conn = ConexaoBanco.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
+                PreparedStatement ps = conn.prepareStatement(sql);
+                ResultSet rs = ps.executeQuery()) {
 
-            while (rs.next()) lista.add(montarEmprestimo(rs));
+            while (rs.next())
+                lista.add(montarEmprestimo(rs));
 
         } catch (SQLException e) {
             System.out.println("Erro ao buscar devoluções próximas: " + e.getMessage());
         }
         return lista;
-            
+
     }
 
     private Emprestimo montarEmprestimo(ResultSet rs) throws SQLException {
@@ -191,7 +196,7 @@ public class EmprestimoDAO {
         b.setTelefone(rs.getString("telefone"));
 
         Emprestimo e = new Emprestimo(b, rs.getBoolean("emprestado"),
-                                       rs.getDate("data_evento").toLocalDate());
+                rs.getDate("data_evento").toLocalDate());
         e.setId(rs.getInt("id"));
         e.setCategoria(rs.getString("categoria"));
         e.setQuantidade(rs.getInt("quantidade"));
